@@ -55,6 +55,23 @@ AI 每次只被要求生成**这一条消息**，它无法决定进入哪个阶�
 
 ### 3. 把代理地址填进游戏
 
+### 备选：Vercel（GitHub 直接登录，最快）
+
+1. 打开 https://vercel.com ，用 GitHub 登录
+2. **Add New → Project**，选 `Simulated-horror-game`
+3. 直接 Deploy
+4. 进 **Settings → Environment Variables**，添加 `ZHIPU_KEY`
+5. **Deployments → Redeploy**
+6. 你的代理地址就是 `https://xxx.vercel.app/api/chat`
+
+两种方式二选一即可，Worker 在国内通常更稳。
+
+### 配置代理地址
+
+打开游戏，点锁屏右下角那个很淡的齿轮，粘贴代理地址，刷新即可。
+也可以用 URL 参数：`?proxy=https://xxx.yyy.workers.dev`
+
+
 打开游戏，在 URL 后面加参数（只需一次，会存到 localStorage）：
 
 ```
