@@ -172,6 +172,11 @@ body{display:flex;align-items:center;justify-content:center}
   40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 
 @media (max-height:700px){.lk-time{font-size:60px}.lk-top{margin-top:64px}}
+
+/* 锁屏角落的隐藏设置 */
+.lk-gear{position:absolute;bottom:38px;right:20px;z-index:5;font-size:15px;line-height:1;
+  color:rgba(232,238,247,.18);cursor:pointer;padding:10px;-webkit-user-select:none;user-select:none}
+.lk-gear:active{color:rgba(232,238,247,.5)}
 </style>
 </head>
 <body>
@@ -200,6 +205,7 @@ body{display:flex;align-items:center;justify-content:center}
       <div class="txt">未知号码：睡了吗</div>
     </div>
     <div class="lk-hint">上滑解锁</div>
+    <div class="lk-gear" id="gear">⚙</div>
   </div>
 
   <div id="home" class="layer">
@@ -870,6 +876,21 @@ function unlock() {
 
 $('lkNotif').onclick = (e) => { e.stopPropagation(); unlock(); };
 elLock.onclick = unlock;
+
+/* 隐藏设置：配置 AI 代理地址 */
+$('gear').onclick = (e) => {
+  e.stopPropagation();
+  const cur = localStorage.getItem('unread_proxy') || '';
+  const v = prompt(
+    'AI 代理地址\n\n粘贴你的 Cloudflare Worker 地址，例如：\nhttps://xxx.yyy.workers.dev\n\n留空 = 使用离线剧本（没有 AI）',
+    cur
+  );
+  if (v === null) return;
+  const t = v.trim();
+  if (t) localStorage.setItem('unread_proxy', t);
+  else localStorage.removeItem('unread_proxy');
+  location.reload();
+};
 
 $('btnBack').onclick = () => { show(elHome); renderList(); };
 
