@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>未读 · 一个会回你的故事</title>
+<meta name="description" content="凌晨三点四十七分，你收到一条不该存在的消息。它不是选项驱动的，它会听你说话。">
+<meta name="theme-color" content="#05070c">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#05070c;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:#e8eef7;overscroll-behavior:none}
+body{display:flex;align-items:center;justify-content:center}
+
+#device{position:relative;width:min(430px,100vw);height:min(932px,100vh);
+  background:#000;overflow:hidden;display:flex;flex-direction:column}
+@media (min-width:520px) and (min-height:760px){
+  #device{border-radius:44px;box-shadow:0 0 0 11px #14161a,0 0 0 13px #2a2d33,
+    0 40px 100px rgba(0,0,0,.85),0 0 120px rgba(70,120,255,.07)}
+}
+#device::after{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:120px;height:26px;background:#000;border-radius:0 0 18px 18px;z-index:900;pointer-events:none}
+
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;transition:opacity .4s ease,visibility .4s;z-index:10}
+.layer.on{opacity:1;visibility:visible}
+
+/* ---------- 锁屏 ---------- */
+#lock{z-index:60;background:radial-gradient(120% 80% at 50% 0%,#16233c 0%,#0a0f1a 45%,#04060a 100%);
+  align-items:center;padding:0 18px;cursor:pointer}
+#lock::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(60% 40% at 70% 15%,rgba(90,140,255,.16),transparent 70%),
+             radial-gradient(50% 35% at 20% 85%,rgba(140,90,255,.1),transparent 70%);pointer-events:none}
+.lk-top{margin-top:96px;text-align:center;z-index:2}
+.lk-time{font-size:78px;font-weight:200;letter-spacing:-3px;line-height:1;
+  color:#f2f6fc;text-shadow:0 2px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.lk-date{font-size:14px;color:rgba(232,238,247,.62);margin-top:10px;letter-spacing:.5px}
+.lk-notif{position:absolute;left:14px;right:14px;bottom:96px;z-index:3;
+  background:rgba(28,34,48,.78);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:13px 15px;
+  display:none;animation:notifIn .55s cubic-bezier(.2,.9,.25,1) both;cursor:pointer;
+  box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.lk-notif.show{display:block}
+@keyframes notifIn{from{opacity:0;transform:translateY(28px) scale(.94)}to{opacity:1;transform:none}}
+.lk-notif .row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.lk-notif .badge{width:18px;height:18px;border-radius:5px;background:#3fbf5f;
+  display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:700}
+.lk-notif .who{font-size:12.5px;color:rgba(232,238,247,.72);letter-spacing:.3px}
+.lk-notif .when{margin-left:auto;font-size:11px;color:rgba(232,238,247,.42)}
+.lk-notif .txt{font-size:14px;color:#f0f4fa;line-height:1.45;padding-left:26px}
+.lk-hint{position:absolute;bottom:44px;left:0;right:0;text-align:center;font-size:12px;
+  color:rgba(232,238,247,.4);letter-spacing:2px;animation:pulse 2.6s ease-in-out infinite;z-index:2}
+@keyframes pulse{0%,100%{opacity:.28}50%{opacity:.75}}
+
+/* ---------- 会话列表 ---------- */
+#home{z-index:40;background:#0d1014;padding-top:44px}
+.hm-head{padding:6px 18px 12px;display:flex;align-items:flex-end;gap:10px}
+.hm-head h1{font-size:22px;font-weight:600;letter-spacing:.5px}
+.hm-head .n{font-size:12px;color:rgba(232,238,247,.4);margin-bottom:3px}
+.hm-list{flex:1;overflow-y:auto;padding:0 0 20px}
+.hm-item{display:flex;gap:12px;padding:13px 18px;align-items:center;cursor:pointer;transition:background .18s}
+.hm-item:active{background:rgba(255,255,255,.055)}
+.avatar{width:46px;height:46px;border-radius:9px;flex:0 0 46px;display:flex;
+  align-items:center;justify-content:center;font-size:19px;font-weight:600;color:#fff;background:#2b3038}
+.avatar.unknown{background:linear-gradient(145deg,#3a4150,#20242c)}
+.avatar.me{background:linear-gradient(145deg,#2f6bd8,#1b3f85)}
+.hm-body{flex:1;min-width:0;border-bottom:1px solid rgba(255,255,255,.055);padding-bottom:13px}
+.hm-item:last-child .hm-body{border-bottom:none}
+.hm-name{font-size:15.5px;font-weight:500;margin-bottom:3px}
+.hm-prev{font-size:13px;color:rgba(232,238,247,.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-meta{text-align:right;flex:0 0 auto;align-self:flex-start;padding-top:2px}
+.hm-time{font-size:11px;color:rgba(232,238,247,.32)}
+.dot{width:8px;height:8px;border-radius:50%;background:#e8474b;margin:6px 0 0 auto;
+  box-shadow:0 0 8px rgba(232,71,75,.7)}
+
+/* ---------- 聊天 ---------- */
+#chat{z-index:50;background:#0b0d11}
+.ct-head{height:52px;flex:0 0 52px;display:flex;align-items:center;padding:0 8px;
+  background:rgba(18,21,26,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,.07);margin-top:38px;position:relative;z-index:3}
+.back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#dbe4ee;cursor:pointer;border-radius:50%}
+.back:active{background:rgba(255,255,255,.07)}
+.ct-title{flex:1;text-align:center;font-size:16px;font-weight:500;
+  display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.ct-title small{font-size:10.5px;color:rgba(232,238,247,.35);font-weight:400;margin-top:1px}
+.ct-msgs{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:12px}
+.ct-msgs::-webkit-scrollbar{width:0}
+
+.sys-line{align-self:center;font-size:11px;color:rgba(232,238,247,.3);padding:4px 10px;
+  background:rgba(255,255,255,.04);border-radius:6px;margin:4px 0}
+
+.msg{display:flex;gap:9px;max-width:86%;animation:msgIn .34s cubic-bezier(.2,.9,.25,1) both}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.msg.them{align-self:flex-start}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.msg .av{width:34px;height:34px;border-radius:7px;flex:0 0 34px;display:flex;
+  align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff}
+.msg.them .av{background:linear-gradient(145deg,#3a4150,#20242c)}
+.msg.me .av{background:linear-gradient(145deg,#2f6bd8,#1b3f85)}
+.bubble{padding:9px 13px;border-radius:14px;font-size:15px;line-height:1.5;
+  word-break:break-word;white-space:pre-wrap}
+.msg.them .bubble{background:#242830;border-top-left-radius:5px;color:#e9eef6}
+.msg.me .bubble{background:#2f6bd8;border-top-right-radius:5px;color:#fff}
+
+.typing{align-self:flex-start;display:flex;gap:9px;align-items:center}
+.typing .av{width:34px;height:34px;border-radius:7px;background:linear-gradient(145deg,#3a4150,#20242c);
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff}
+.typing .dots{background:#242830;padding:12px 15px;border-radius:14px;border-top-left-radius:5px;
+  display:flex;gap:4px}
+.typing .dots i{width:6px;height:6px;border-radius:50%;background:rgba(232,238,247,.5);
+  animation:blink 1.3s infinite}
+.typing .dots i:nth-child(2){animation-delay:.18s}
+.typing .dots i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+.ct-input{flex:0 0 auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:#12151a;border-top:1px solid rgba(255,255,255,.06);display:flex;gap:8px;align-items:flex-end}
+.ct-input textarea{flex:1;resize:none;background:#1b1f26;border:1px solid rgba(255,255,255,.07);
+  border-radius:19px;padding:9px 14px;color:#e8eef7;font-size:15px;line-height:1.4;
+  font-family:inherit;max-height:96px;outline:none;transition:border-color .2s}
+.ct-input textarea:focus{border-color:rgba(70,120,255,.5)}
+.ct-input textarea::placeholder{color:rgba(232,238,247,.28)}
+.send{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#2f6bd8;border:none;
+  color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:transform .15s,opacity .2s;margin-bottom:2px}
+.send:active{transform:scale(.9)}
+.send:disabled{opacity:.32;cursor:default}
+
+.choices{display:flex;flex-direction:column;gap:8px;padding:6px 8px 10px}
+.choice{background:rgba(47,107,216,.11);border:1px solid rgba(80,140,255,.32);
+  border-radius:12px;padding:11px 14px;font-size:14px;color:#bcd4f7;cursor:pointer;
+  text-align:left;font-family:inherit;transition:background .18s,transform .12s;line-height:1.45}
+.choice:active{background:rgba(47,107,216,.22);transform:scale(.985)}
+.choice b{color:#fff;font-weight:600}
+
+/* ---------- 结局 ---------- */
+#ending{z-index:80;background:#04060a;padding:0 26px;justify-content:center;align-items:center;text-align:center}
+.ed-label{font-size:11px;letter-spacing:4px;color:rgba(232,238,247,.3);margin-bottom:18px}
+.ed-title{font-size:26px;font-weight:600;letter-spacing:1px;margin-bottom:26px;color:#eef4fc}
+.ed-text{font-size:15px;line-height:2;color:rgba(232,238,247,.72);max-width:340px;
+  white-space:pre-line;margin-bottom:34px}
+.ed-count{font-size:11.5px;color:rgba(232,238,247,.3);letter-spacing:1px;margin-bottom:26px}
+.ed-btn{background:transparent;border:1px solid rgba(232,238,247,.22);color:rgba(232,238,247,.75);
+  padding:11px 26px;border-radius:22px;font-size:13.5px;letter-spacing:1px;cursor:pointer;
+  font-family:inherit;transition:all .2s}
+.ed-btn:active{background:rgba(255,255,255,.07)}
+
+/* 状态栏 */
+#statusbar{position:absolute;top:0;left:0;right:0;height:38px;z-index:880;display:flex;
+  align-items:center;justify-content:space-between;padding:0 22px;pointer-events:none;
+  font-size:12.5px;font-weight:600;letter-spacing:.3px;color:#e8eef7;opacity:0;
+  transition:opacity .3s}
+#statusbar.on{opacity:1}
+#statusbar .sb-r{display:flex;align-items:center;gap:5px}
+#statusbar .bars{display:flex;align-items:flex-end;gap:2px;height:10px}
+#statusbar .bars i{width:3px;background:#e8eef7;border-radius:1px;display:block}
+#statusbar .bars i:nth-child(1){height:4px}
+#statusbar .bars i:nth-child(2){height:6px}
+#statusbar .bars i:nth-child(3){height:8px}
+#statusbar .bars i:nth-child(4){height:10px}
+#statusbar .bat{width:22px;height:11px;border:1.2px solid rgba(232,238,247,.7);
+  border-radius:3px;position:relative;padding:1.5px}
+#statusbar .bat::after{content:"";position:absolute;right:-3px;top:3px;width:2px;height:5px;
+  background:rgba(232,238,247,.7);border-radius:0 1px 1px 0}
+#statusbar .bat i{display:block;height:100%;width:72%;background:#e8eef7;border-radius:1px}
+
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:950}
+.shake{animation:shake .42s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}
+  40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+@media (max-height:700px){.lk-time{font-size:60px}.lk-top{margin-top:64px}}
+</style>
+</head>
+<body>
+
+<div id="device">
+
+  <div id="statusbar">
+    <span id="sbTime">03:47</span>
+    <span class="sb-r">
+      <span class="bars"><i></i><i></i><i></i><i></i></span>
+      <span class="bat"><i></i></span>
+    </span>
+  </div>
+
+  <div id="lock" class="layer on">
+    <div class="lk-top">
+      <div class="lk-time" id="lkTime">03:47</div>
+      <div class="lk-date" id="lkDate">12月13日 星期六</div>
+    </div>
+    <div class="lk-notif" id="lkNotif">
+      <div class="row">
+        <span class="badge">微</span>
+        <span class="who">微消息</span>
+        <span class="when">现在</span>
+      </div>
+      <div class="txt">未知号码：睡了吗</div>
+    </div>
+    <div class="lk-hint">上滑解锁</div>
+  </div>
+
+  <div id="home" class="layer">
+    <div class="hm-head">
+      <h1>微消息</h1>
+      <span class="n" id="hmCount"></span>
+    </div>
+    <div class="hm-list" id="hmList"></div>
+  </div>
+
+  <div id="chat" class="layer">
+    <div class="ct-head">
+      <div class="back" id="btnBack">‹</div>
+      <div class="ct-title" id="ctTitle">未知号码<small>对方不是你的好友</small></div>
+      <div style="width:40px"></div>
+    </div>
+    <div class="ct-msgs" id="ctMsgs"></div>
+    <div class="ct-input" id="ctInput">
+      <textarea id="ta" rows="1" placeholder="发消息…"></textarea>
+      <button class="send" id="btnSend" disabled>↑</button>
+    </div>
+  </div>
+
+  <div id="ending" class="layer">
+    <div class="ed-label" id="edLabel">结局</div>
+    <div class="ed-title" id="edTitle"></div>
+    <div class="ed-text" id="edText"></div>
+    <div class="ed-count" id="edCount"></div>
+    <button class="ed-btn" id="edAgain">再玩一次</button>
+  </div>
+
+  <div id="flash"></div>
+</div>
+
+<script>
+/* =========================================================
+   未读 · 一个会回你的故事
+   阶段、推进条件、结局全部写死；AI 只生成台词
+   ========================================================= */
+
+const CONFIG = {
+  // 不在前端写 key：key 由 Worker 代理持有，这里是空的
+  apiKey: '',
+  model: 'glm-4-flash',
+  endpoint: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+  proxy: '',            // 代理地址，填了就走代理
+  temperature: 0.95,
+};
+const qs = new URLSearchParams(location.search);
+const savedKey = localStorage.getItem('unread_key') || qs.get('key') || '';
+if (savedKey) CONFIG.apiKey = savedKey;
+
+/* 代理地址：?proxy=xxx 或本地存储 */
+if (qs.get('proxy')) localStorage.setItem('unread_proxy', qs.get('proxy'));
+const savedProxy = localStorage.getItem('unread_proxy');
+if (savedProxy) CONFIG.proxy = savedProxy;
+
+/* 游戏内时间锁定在凌晨 03:47，和剧情一致 */
+const STORY_TIME = '03:47';
+
+const CAST = {
+  unknown: { name: '未知号码', short: '?', sub: '对方不是你的好友' },
+  me:      { name: '我',       short: '我', sub: '这是你自己的账号' },
+};
+
+/* 阶段 */
+const PHASES = [
+  {
+    id: 'greet', needTurns: 2, from: 'unknown',
+    system: `你在扮演恐怖互动故事里的角色「未知号码」。
+
+【处境】凌晨三点四十七分，你给一个陌生高中生发了一条消息。他刚醒，正在看手机。你认识他，但他不认识你，或者说想不起来。
+
+【表演要求】
+- 语气平淡、亲近，像一个认识很久的人，绝不像客服或骗子
+- 让他以为你是某个熟人，但永远不明说你是谁
+- 他问"你是谁"，你不回答，只说"你猜""你连我都不记得了"
+- 每条 1~2 句，总共不超过 25 字，可以拆两条用 | 分隔
+- 不说重复的话，不解释自己在扮演角色
+
+【语气示范】
+好的："你还没睡啊""我一直在""你猜"
+坏的："你在梦游吗""是你吗""你是不是害怕了"——这类反问和猜测一律不许
+
+【绝对禁止】
+- 不提 AI、模型、游戏、剧本
+- 不长篇大论
+- 不用问句追问他。你不确定的事不说，不清楚的事不问
+- 不威胁不骂人，恐怖来自"他知道太多"`,
+    open: [{ from: 'unknown', text: '睡了吗' }],
+  },
+  {
+    id: 'probe', needTurns: 2, from: 'unknown',
+    system: `你在扮演恐怖互动故事里的「未知号码」。他刚回了你几句。
+
+【表演要求】
+- 开始说出"你本不该知道"的细节：他房间的灯、他的作息、他刚才在做什么
+- 语气依旧温和，好像这些是理所当然
+- 他问你怎么知道的，你轻描淡写带过："我一直都知道啊"
+- 每条不超过 28 字，可拆两条用 | 分隔
+- 一次只放一个细节，不要抖光
+- 只说陈述句。不用"你在干什么""你怕吗"这类问句
+
+【绝对禁止】不提 AI、游戏、剧本；不威胁；不长篇；不反问`,
+    open: [{ from: 'unknown', text: '你窗台的灯还亮着' }],
+  },
+  {
+    id: 'crack', needTurns: 2, from: 'unknown', gap: '你盯着屏幕，房间安静得能听见空调的声音',
+    system: `你在扮演恐怖互动故事里的「未知号码」。他开始害怕了。
+
+【表演要求】
+- 话越来越具体、越来越贴近他此刻的状态
+- 偶尔出现轻微错位：说"明天"却像在说"昨天"
+- 他质问、生气、求你别说，你都不为所动，只是温柔地继续
+- 每条不超过 30 字，可拆两条用 | 分隔
+- 至少一条要提到门、窗或走廊，制造"被靠近"的感觉
+
+【绝对禁止】不提 AI、游戏、剧本；不血腥不暴力`,
+    open: [
+      { from: 'unknown', text: '别开灯' },
+      { from: 'unknown', text: '我在外面看得挺清楚的' },
+      { sys: true, text: '对方撤回了一条消息' },
+    ],
+  },
+  {
+    id: 'split', needTurns: 2, from: 'me', gap: '手机突然震了一下',
+    system: `你在扮演恐怖互动故事里的「我」——玩家自己的账号，自己给自己发消息。
+
+【处境】他刚被"未知号码"逼到崩溃，这时他自己的账号突然发来消息。
+
+【表演要求】
+- 语气急促、压低，像在偷偷警告他，短句为主
+- 核心：不要回复那个号码，回得越多它越清楚
+- 会说"别回他""它在学你""你回一句它就多知道一点"
+- 每条不超过 22 字，可拆两条用 | 分隔
+- 带一点喘息感，像打字很急
+
+【绝对禁止】不提 AI、游戏、剧本；不长篇解释；不承诺"我会救你"，只警告`,
+    open: [{ from: 'me', text: '别回他' }],
+    onEnter: () => { addContact('me'); flashScreen(0.06); },
+  },
+  {
+    id: 'contest', needTurns: 2, from: 'unknown', gap: '手机连续震了三下',
+    system: `你在扮演恐怖互动故事里的「未知号码」。现在他自己的账号在阻止他回你。
+
+【表演要求】
+- 你更有耐心，也更近了，话里带着"我已经在这里"的确定感
+- 会回应"我"的警告："他不是在帮你""那个也不是你"
+- 语气温柔到反常，像哄小孩
+- 每条不超过 26 字，可拆两条用 | 分隔
+
+【绝对禁止】不提 AI、游戏、剧本；不暴力不血腥；留白`,
+    open: [
+      { from: 'unknown', text: '他在骗你' },
+      { from: 'unknown', text: '那个账号，不是你的' },
+    ],
+  },
+  {
+    id: 'choice', needTurns: 0, from: 'unknown',
+    system: `你在扮演恐怖互动故事里的「未知号码」。最后一句台词。
+只输出一句，不超过 20 字。像站在门口轻轻说的一句。不要问句，不要威胁。`,
+    open: [
+      { from: 'unknown', text: '我在门口' },
+      { sys: true, text: '门外传来很轻的响动' },
+    ],
+  },
+];
+
+const ENDINGS = {
+  reply: {
+    label: '结局 1 / 3', title: '已读',
+    text: `你回了消息。
+
+「你是谁」
+
+发出去的瞬间，屏幕暗了一下。
+再亮起来时，聊天记录空空的，像什么都没发生过。
+
+通讯录里多了一个联系人。
+名字是你自己的名字。
+头像是你昨天拍的那张。
+
+最后一条消息，是你刚才发的那句。
+发送时间：03:47。`,
+  },
+  block: {
+    label: '结局 2 / 3', title: '拉黑',
+    text: `你点了拉黑。
+
+世界安静了。
+安静得能听见自己的心跳。
+
+第二天早上，你打开相册。
+三千多张照片，一张都不剩了。
+只剩最后一张，昨天夜里三点多自动保存的。
+
+照片里是你自己，躺在床上，睡着了。
+拍摄角度，是从房间的角落。
+
+你从来不在那个位置放手机。`,
+  },
+  off: {
+    label: '结局 3 / 3', title: '关机',
+    text: `你长按电源键。
+
+关机动画开始转圈，屏幕一点点暗下去。
+就在完全黑掉的那一秒——
+
+通知栏亮了一下。
+
+「别关」
+
+你盯着那块已经黑掉的屏幕，没有开机。
+窗外的天，慢慢亮了。
+
+后来你换了手机。
+新手机的第一条消息，还是那句话。`,
+  },
+};
+
+/* 兜底台词：API 挂了也能走完 */
+const FALLBACK = {
+  greet:   ['你终于回了', '我以为你今天也不会理我', '你还记得上次见面吗'],
+  probe:   ['你灯还亮着，我就知道你还没睡', '你刚才是不是在看手机', '你左边膝盖还疼吗'],
+  crack:   ['别往窗户那边看', '你背后那面墙，我数过砖', '再等一会儿，我就到了'],
+  split:   ['别回他', '你回一句，他就多知道一点', '把手机放下，听我说'],
+  contest: ['他在骗你', '那个账号不是你', '你信他还是信我'],
+  choice:  ['我在门口'],
+};
+
+/* ---------- 状态 ---------- */
+const state = {
+  phase: 0,
+  turns: 0,
+  log: [],                       // 全局对话，给 AI 用
+  threads: { unknown: [], me: [] }, // 每个联系人的消息
+  active: 'unknown',
+  contacts: [{ id: 'unknown', unread: 0, preview: '睡了吗', time: '03:47' }],
+  busy: false,
+  over: false,
+  endingSeen: JSON.parse(localStorage.getItem('unread_endings') || '[]'),
+};
+
+const $ = (id) => document.getElementById(id);
+const elLock = $('lock'), elHome = $('home'), elChat = $('chat'), elEnding = $('ending');
+const elMsgs = $('ctMsgs'), elTa = $('ta'), elSend = $('btnSend');
+const elTitle = $('ctTitle'), elList = $('hmList'), elInputBar = $('ctInput');
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function nowHM() {
+  return (typeof STORY_TIME !== 'undefined') ? STORY_TIME : '03:47';
+}
+function flashScreen(op = 0.12) {
+  const f = $('flash');
+  f.style.transition = 'none'; f.style.opacity = op;
+  requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; });
+}
+function shakeDevice() {
+  const d = $('device');
+  d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+}
+
+/* ---------- 渲染 ---------- */
+function renderMsg(m, container) {
+  if (m.sys) {
+    const d = document.createElement('div');
+    d.className = 'sys-line'; d.textContent = m.text;
+    container.appendChild(d); scrollBottom(); return;
+  }
+  const mine = m.role === 'player';          // 玩家自己发的 → 右侧蓝
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (mine ? 'me' : 'them');
+
+  if (!mine) {
+    const av = document.createElement('div');
+    av.className = 'av';
+    av.textContent = m.from === 'me' ? '我' : '?';
+    wrap.appendChild(av);
+  }
+
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.textContent = m.text;
+  wrap.appendChild(bub);
+
+  container.appendChild(wrap);
+  scrollBottom();
+}
+
+function renderThread(id) {
+  elMsgs.innerHTML = '';
+  (state.threads[id] || []).forEach(m => renderMsg(m, elMsgs));
+  const cast = CAST[id] || CAST.unknown;
+  elTitle.innerHTML = `${esc(cast.name)}<small>${esc(cast.sub)}</small>`;
+  scrollBottom();
+}
+
+function scrollBottom() {
+  requestAnimationFrame(() => { elMsgs.scrollTop = elMsgs.scrollHeight; });
+}
+
+function showTyping() {
+  if ($('typing')) return;
+  const d = document.createElement('div');
+  d.className = 'typing'; d.id = 'typing';
+  d.innerHTML = '<div class="av">?</div><div class="dots"><i></i><i></i><i></i></div>';
+  elMsgs.appendChild(d); scrollBottom();
+}
+function hideTyping() { const t = $('typing'); if (t) t.remove(); }
+
+function addContact(id) {
+  if (state.contacts.find(c => c.id === id)) return;
+  state.contacts.push({ id, unread: 0, preview: '', time: nowHM() });
+  renderList();
+}
+
+function renderList() {
+  elList.innerHTML = '';
+  state.contacts.forEach(c => {
+    const cast = CAST[c.id] || CAST.unknown;
+    const item = document.createElement('div');
+    item.className = 'hm-item';
+    item.innerHTML = `
+      <div class="avatar ${c.id === 'me' ? 'me' : 'unknown'}">${c.id === 'me' ? '我' : '?'}</div>
+      <div class="hm-body">
+        <div class="hm-name">${esc(cast.name)}</div>
+        <div class="hm-prev">${esc(c.preview || '…')}</div>
+      </div>
+      <div class="hm-meta">
+        <div class="hm-time">${c.time}</div>
+        ${c.unread ? '<div class="dot"></div>' : ''}
+      </div>`;
+    item.onclick = () => openChat(c.id);
+    elList.appendChild(item);
+  });
+  $('hmCount').textContent = state.contacts.length + ' 个会话';
+}
+
+function show(el) {
+  [elLock, elHome, elChat, elEnding].forEach(e => {
+    if (e === el) e.classList.add('on'); else e.classList.remove('on');
+  });
+}
+
+function openChat(id) {
+  const c = state.contacts.find(x => x.id === id);
+  if (c) c.unread = 0;
+  state.active = id;
+  renderList();
+  renderThread(id);
+  elInputBar.style.display = state.phase >= PHASES.length - 1 ? 'none' : 'flex';
+  show(elChat);
+  setTimeout(() => elTa.focus(), 120);
+}
+
+/* ---------- 写入消息 ---------- */
+function pushMsg(m, render = true) {
+  // 玩家自己发的消息归到当前打开的会话；系统消息也是
+  const t = (m.sys || m.role === 'player') ? state.active : m.from;
+  if (!state.threads[t]) state.threads[t] = [];
+  state.threads[t].push(m);
+  if (render && t === state.active) renderMsg(m, elMsgs);
+
+  const c = state.contacts.find(x => x.id === t);
+  if (c) {
+    c.preview = m.text;
+    c.time = nowHM();
+    if (t !== state.active || !elChat.classList.contains('on')) c.unread = 1;
+  }
+  renderList();
+}
+
+/* ---------- 音效 ---------- */
+let audioCtx = null;
+function initAudio() {
+  try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+}
+function playPing() {
+  try {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(880, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 0.06);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.055, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.24);
+  } catch (e) {}
+}
+
+/* 语气示范：让模型模仿"陈述式"的压迫感，而不是反问 */
+const FEWSHOT = `
+【对话示范——只学语气，不要照抄内容】
+他：你是谁
+你：你猜
+他：你怎么认识我的
+你：你忘啦
+他：你怎么知道我在哪
+你：我一直知道
+他：你到底想干什么
+你：快到了
+他：你别说这些了
+你：门没锁
+
+注意：上面每一句都是陈述句，没有一句在提问。`;
+
+/* 判断一句台词是否破坏了"它什么都知道"的压迫感 */
+function isBadLine(s) {
+  const t = s.trim();
+  if (!t) return true;
+  if (/[？?]\s*$/.test(t)) return true;                       // 问号结尾
+  if (/(吗|呢|吧)[。！!…]*$/.test(t)) return true;             // 语气助词收尾
+  if (/^(你|他|她)?\s*(怎么|为什么|什么|哪|谁|多少|几)/.test(t)) return true; // 疑问开头
+  if (/(怎么样|是什么|为什么|在哪里|干什么)/.test(t)) return true;          // 疑问短语
+  return false;
+}
+
+/* ---------- AI ---------- */
+async function aiSay(phaseIdx, playerText) {
+  const p = PHASES[phaseIdx];
+  const castName = (CAST[p.from] || CAST.unknown).name;
+
+  // 没配代理也没配 key：直接用兜底台词，不发无谓请求
+  if (!CONFIG.proxy && !CONFIG.apiKey) {
+    const pool = FALLBACK[p.id] || FALLBACK.greet;
+    return [pool[Math.floor(Math.random() * pool.length)]];
+  }
+
+  const recent = state.log.slice(-12).map(m => {
+    if (m.sys) return `[系统] ${m.text}`;
+    const n = m.role === 'player' ? '他' : (CAST[m.from] || CAST.unknown).name;
+    return `[${n}] ${m.text}`;
+  }).join('\n');
+
+  const prompt = `${p.system}
+
+${FEWSHOT}
+
+【最近对话】
+${recent || '（还没有对话）'}
+
+【他刚说】
+${playerText || '（他还没说话，请你先开口）'}
+
+现在以「${castName}」的身份，生成下一条消息。
+只输出消息正文，不要引号、不要解释、不要加角色名。
+优先只回一句；必须两句时才用 | 分隔。全部用陈述句。`;
+
+  async function callOnce() {
+    const url = CONFIG.proxy ? CONFIG.proxy.replace(/\/+$/, '') + '/chat' : CONFIG.endpoint;
+    const headers = { 'Content-Type': 'application/json' };
+    if (!CONFIG.proxy) headers['Authorization'] = CONFIG.apiKey;
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: CONFIG.model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: CONFIG.temperature,
+        max_tokens: 100,
+      }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    let text = (data.choices?.[0]?.message?.content || '').trim();
+    text = text.replace(/^["「『]|["」』]$/g, '').trim();
+    text = text.replace(/^(未知号码|我)[:：]\s*/gm, '');
+    if (!text) throw new Error('empty');
+    return text.split('|').map(s => s.trim()).filter(Boolean).slice(0, 2);
+  }
+
+  try {
+    let lines = await callOnce();
+
+    // 全是问句 → 重试一次
+    if (lines.every(isBadLine)) {
+      const retry = await callOnce();
+      if (!retry.every(isBadLine)) lines = retry;
+      else throw new Error('all bad');
+    }
+
+    // 过滤掉混在里面的问句，至少留一句
+    const good = lines.filter(l => !isBadLine(l));
+    return good.length ? good : lines;
+  } catch (e) {
+    console.warn('[AI] 失败，使用兜底台词', e);
+    const pool = FALLBACK[p.id] || FALLBACK.greet;
+    return [pool[Math.floor(Math.random() * pool.length)]];
+  }
+}
+
+/* ---------- 进入阶段 ---------- */
+async function enterPhase(idx, opts = {}) {
+  const p = PHASES[idx];
+  if (!p) return;
+
+  if (p.onEnter) await p.onEnter();
+
+  for (const m of (p.open || [])) {
+    await sleep(opts.quick ? 260 : 720);
+
+    const target = m.sys ? state.active : m.from;
+
+    // 发给别的联系人：切换过去
+    if (!m.sys && target !== state.active) {
+      addContact(target);
+      const c = state.contacts.find(x => x.id === target);
+      if (c) c.unread = 1;
+      renderList();
+      await sleep(500);
+      flashScreen(0.05);
+      state.active = target;
+      renderThread(target);
+      const cc = state.contacts.find(x => x.id === target);
+      if (cc) cc.unread = 0;
+      renderList();
+      await sleep(600);
+    }
+
+    if (!m.sys && !opts.quick) { showTyping(); await sleep(850); hideTyping(); }
+
+    pushMsg(m);
+    state.log.push({ role: 'them', from: target, text: m.text, sys: !!m.sys });
+    if (!m.sys) playPing();
+  }
+}
+
+/* ---------- 玩家发送 ---------- */
+async function playerSend(text) {
+  if (state.busy || state.over) return;
+  const p = PHASES[state.phase];
+  if (!p || p.id === 'choice') return;
+
+  text = (text || '').trim();
+  if (!text) return;
+
+  state.busy = true;
+  elSend.disabled = true;
+  elTa.value = ''; elTa.style.height = 'auto';
+
+  const mine = { role: 'player', from: 'me', text };
+  pushMsg(mine);
+  state.log.push({ role: 'player', text });
+
+  state.turns++;
+
+  showTyping();
+  const [lines] = await Promise.all([
+    aiSay(state.phase, text),
+    sleep(650 + Math.random() * 500),
+  ]);
+  hideTyping();
+
+  for (const line of lines) {
+    await sleep(300 + Math.random() * 400);
+    const m = { role: 'them', from: p.from, text: line };
+    pushMsg(m);
+    state.log.push(m);
+    playPing();
+  }
+
+  state.busy = false;
+  elSend.disabled = !elTa.value.trim();
+
+  if (state.turns >= p.needTurns) {
+    await advance();
+  }
+}
+
+async function advance() {
+  state.phase++;
+  state.turns = 0;
+  const p = PHASES[state.phase];
+  if (!p) return;
+
+  await sleep(1000);
+
+  // 阶段之间给一个"时间流逝"的呼吸
+  if (p.gap) {
+    pushMsg({ sys: true, text: p.gap });
+    await sleep(1100);
+  }
+
+  if (p.id === 'choice') {
+    await enterPhase(state.phase);
+    await sleep(700);
+    showChoices();
+    return;
+  }
+
+  await enterPhase(state.phase);
+}
+
+/* ---------- 最终选择 ---------- */
+function showChoices() {
+  if ($('choices')) return;
+  elInputBar.style.display = 'none';
+
+  const box = document.createElement('div');
+  box.className = 'choices'; box.id = 'choices';
+  [
+    { key: 'reply', html: '回复他：<b>「你是谁」</b>' },
+    { key: 'block', html: '长按会话，<b>拉黑</b>他' },
+    { key: 'off',   html: '长按电源键，<b>关机</b>' },
+  ].forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.innerHTML = o.html;
+    b.onclick = () => pickEnding(o.key);
+    box.appendChild(b);
+  });
+  elMsgs.appendChild(box);
+  scrollBottom();
+}
+
+async function pickEnding(key) {
+  if (state.over) return;
+  state.over = true;
+
+  const label = { reply: '「你是谁」', block: '（拉黑）', off: '（关机）' }[key];
+  pushMsg({ role: 'player', from: 'me', text: label });
+  await sleep(850);
+
+  const ed = ENDINGS[key];
+  if (!state.endingSeen.includes(key)) {
+    state.endingSeen.push(key);
+    localStorage.setItem('unread_endings', JSON.stringify(state.endingSeen));
+  }
+
+  if (key === 'off') { flashScreen(0.55); shakeDevice(); }
+  else if (key === 'block') { shakeDevice(); }
+
+  await sleep(1150);
+  $('edLabel').textContent = ed.label;
+  $('edTitle').textContent = ed.title;
+  $('edText').textContent = ed.text;
+  $('edCount').textContent = `已解锁 ${state.endingSeen.length} / 3`;
+  show(elEnding);
+}
+
+/* ---------- 启动 ---------- */
+function boot() {
+  $('lkTime').textContent = STORY_TIME;
+  $('sbTime').textContent = STORY_TIME;
+  const d = new Date();
+  const wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  $('lkDate').textContent = `${d.getMonth() + 1}月${d.getDate()}日 星期${wd}`;
+
+  setTimeout(() => {
+    $('lkNotif').classList.add('show');
+    playPing();
+  }, 1500);
+}
+
+/* 解锁 → 会话列表 */
+function unlock() {
+  initAudio();
+  $('statusbar').classList.add('on');
+  show(elHome);
+  renderList();
+}
+
+$('lkNotif').onclick = (e) => { e.stopPropagation(); unlock(); };
+elLock.onclick = unlock;
+
+$('btnBack').onclick = () => { show(elHome); renderList(); };
+
+/* 首次进入 unknown 会话时，把第一段开场放出来 */
+let started = false;
+async function startIfNeeded(id) {
+  if (started || id !== 'unknown') return;
+  started = true;
+  await enterPhase(0, { quick: true });
+}
+const _openChat = openChat;
+openChat = function (id) {
+  _openChat(id);
+  startIfNeeded(id);
+};
+
+/* 输入 */
+elTa.addEventListener('input', () => {
+  elSend.disabled = !elTa.value.trim() || state.busy;
+  elTa.style.height = 'auto';
+  elTa.style.height = Math.min(elTa.scrollHeight, 96) + 'px';
+});
+elTa.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); playerSend(elTa.value); }
+});
+elSend.onclick = () => playerSend(elTa.value);
+$('edAgain').onclick = () => location.reload();
+
+boot();
+</script>
+</body>
+</html>
