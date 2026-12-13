@@ -177,6 +177,30 @@ body{display:flex;align-items:center;justify-content:center}
 .lk-gear{position:absolute;bottom:38px;right:20px;z-index:5;font-size:15px;line-height:1;
   color:rgba(232,238,247,.18);cursor:pointer;padding:10px;-webkit-user-select:none;user-select:none}
 .lk-gear:active{color:rgba(232,238,247,.5)}
+
+/* ===== AI 自检面板 ===== */
+#diag{position:absolute;inset:0;z-index:2000;background:rgba(6,10,18,.97);display:none;
+  flex-direction:column;padding:46px 24px;color:#dbe5f2}
+#diag.on{display:flex}
+#diag h3{font-size:17px;margin:0 0 6px;font-weight:600}
+#diag .dsub{font-size:12px;color:#8fa3bd;line-height:1.7;margin-bottom:22px}
+#diag label{font-size:12px;color:#9fb2cc;display:block;margin-bottom:7px}
+#diag input{width:100%;box-sizing:border-box;background:#111c2e;border:1px solid #2a3d58;
+  border-radius:10px;color:#eaf1fb;font-size:13px;padding:12px 13px;outline:none}
+#diag input:focus{border-color:#4d7fc4}
+#diag .drow{display:flex;gap:10px;margin-top:14px}
+#diag button{flex:1;border:0;border-radius:10px;padding:12px;font-size:13px;font-weight:600;cursor:pointer}
+#btnTest{background:#1c3355;color:#bcd6f7}
+#btnSaveDiag{background:#2f7de1;color:#fff}
+#diag .dresult{margin-top:20px;font-size:12.5px;line-height:1.75;color:#9fb2cc;
+  background:#0d1727;border:1px solid #22344e;border-radius:10px;padding:14px;min-height:80px;white-space:pre-wrap;word-break:break-all}
+#diag .dresult b{color:#eaf1fb}
+#diag .ok{color:#5fd39a}
+#diag .bad{color:#ff8080}
+#diag .dclose{margin-top:auto;text-align:center;color:#6c819b;font-size:13px;padding:14px}
+/* AI 状态角标：走兜底时显示 */
+#aiFlag{position:absolute;top:8px;right:12px;z-index:60;font-size:9px;letter-spacing:.5px;
+  color:rgba(255,180,120,.55);display:none}
 </style>
 </head>
 <body>
@@ -208,6 +232,21 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="lk-gear" id="gear">⚙</div>
   </div>
 
+  <!-- AI 自检面板 -->
+  <div id="diag">
+    <h3>AI 连接自检</h3>
+    <div class="dsub">填写 Cloudflare Worker 地址并测试。测试会发一条真实请求，确认 AI 能否接通。</div>
+    <label for="diagUrl">代理地址（不带 /chat）</label>
+    <input id="diagUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+      placeholder="https://xxx.yyy.workers.dev">
+    <div class="drow">
+      <button id="btnTest">测试连接</button>
+      <button id="btnSaveDiag">保存并重启</button>
+    </div>
+    <div class="dresult" id="diagResult">状态：尚未测试<br>提示：地址只在你的手机本地保存，不会上传。</div>
+    <div class="dclose" id="diagClose">点此关闭</div>
+  </div>
+
   <div id="home" class="layer">
     <div class="hm-head">
       <h1>微消息</h1>
@@ -220,7 +259,7 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="ct-head">
       <div class="back" id="btnBack">‹</div>
       <div class="ct-title" id="ctTitle">未知号码<small>对方不是你的好友</small></div>
-      <div style="width:40px"></div>
+      <div id="aiBadge" style="width:40px;text-align:right;font-size:9px;color:#ff9a6a;line-height:1.3">离线</div>
     </div>
     <div class="ct-msgs" id="ctMsgs"></div>
     <div class="ct-input" id="ctInput">
@@ -635,6 +674,7 @@ async function aiSay(phaseIdx, playerText) {
 
   // 没配代理也没配 key：直接用兜底台词，不发无谓请求
   if (!CONFIG.proxy && !CONFIG.apiKey) {
+    setAiBadge(false);
     const pool = FALLBACK[p.id] || FALLBACK.greet;
     return [pool[Math.floor(Math.random() * pool.length)]];
   }
@@ -695,12 +735,22 @@ ${playerText || '（他还没说话，请你先开口）'}
 
     // 过滤掉混在里面的问句，至少留一句
     const good = lines.filter(l => !isBadLine(l));
+    setAiBadge(true);
     return good.length ? good : lines;
   } catch (e) {
     console.warn('[AI] 失败，使用兜底台词', e);
+    setAiBadge(false);
     const pool = FALLBACK[p.id] || FALLBACK.greet;
     return [pool[Math.floor(Math.random() * pool.length)]];
   }
+}
+
+/* 顶部角标：AI 在线显示「AI 实时」，走兜底显示「离线」 */
+function setAiBadge(live) {
+  const b = $('aiBadge');
+  if (!b) return;
+  b.textContent = live ? 'AI 实时' : '离线';
+  b.style.color = live ? '#5fd39a' : '#ff9a6a';
 }
 
 /* ---------- 进入阶段 ---------- */
@@ -877,17 +927,56 @@ function unlock() {
 $('lkNotif').onclick = (e) => { e.stopPropagation(); unlock(); };
 elLock.onclick = unlock;
 
-/* 隐藏设置：配置 AI 代理地址 */
-$('gear').onclick = (e) => {
-  e.stopPropagation();
-  const cur = localStorage.getItem('unread_proxy') || '';
-  const v = prompt(
-    'AI 代理地址\n\n粘贴你的 Cloudflare Worker 地址，例如：\nhttps://xxx.yyy.workers.dev\n\n留空 = 使用离线剧本（没有 AI）',
-    cur
-  );
-  if (v === null) return;
-  const t = v.trim();
-  if (t) localStorage.setItem('unread_proxy', t);
+/* ---------- AI 代理自检面板 ---------- */
+function openDiag() {
+  $('diagUrl').value = localStorage.getItem('unread_proxy') || '';
+  $('diagResult').innerHTML = '状态：尚未测试<br>提示：地址只在你的手机本地保存，不会上传。';
+  $('diag').classList.add('on');
+}
+function closeDiag() { $('diag').classList.remove('on'); }
+
+$('gear').onclick = (e) => { e.stopPropagation(); openDiag(); };
+$('diagClose').onclick = closeDiag;
+
+function normProxy(v) {
+  let t = (v || '').trim();
+  if (!t) return '';
+  // 兼容用户误粘了 /chat 结尾
+  t = t.replace(/\/+\s*$/, '').replace(/\/chat\/?$/, '');
+  return t;
+}
+
+$('btnTest').onclick = async () => {
+  const base = normProxy($('diagUrl').value);
+  const box = $('diagResult');
+  if (!base) { box.innerHTML = '<span class="bad">请先填写地址</span>'; return; }
+  box.textContent = '测试中…正在连接 ' + base + '/chat';
+  try {
+    const res = await fetch(base + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'glm-4-flash',
+        messages: [{ role: 'user', content: '只回复两个字：收到' }],
+        max_tokens: 20,
+      }),
+    });
+    const txt = await res.text();
+    let reply = '';
+    try { reply = JSON.parse(txt).choices?.[0]?.message?.content || ''; } catch {}
+    if (res.ok && reply) {
+      box.innerHTML = `<span class="ok">✓ 连接成功，AI 已就位</span>\n模型回复：${reply}\n\n点「保存并重启」即可生效。`;
+    } else {
+      box.innerHTML = `<span class="bad">✗ 请求失败</span>\nHTTP ${res.status}\n返回：${txt.slice(0, 200)}\n\n若 timeout/空白：workers.dev 在你网络里不通，换 Vercel 或自定义域。`;
+    }
+  } catch (err) {
+    box.innerHTML = `<span class="bad">✗ 连不上</span>\n${String(err)}\n\n常见原因：\n1) 地址填错（应为 https://xxx.workers.dev）\n2) workers.dev 被网络拦截，换 Vercel\n3) Worker 没部署成功`;
+  }
+};
+
+$('btnSaveDiag').onclick = () => {
+  const base = normProxy($('diagUrl').value);
+  if (base) localStorage.setItem('unread_proxy', base);
   else localStorage.removeItem('unread_proxy');
   location.reload();
 };
