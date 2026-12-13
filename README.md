@@ -43,17 +43,25 @@ AI 每次只被要求生成**这一条消息**，它无法决定进入哪个阶�
 
 浏览器**不能**直接调智谱 API——智谱的 `OPTIONS` 预检不返回 `Access-Control-Allow-Origin`，浏览器会直接拦掉。
 
-所以需要一个代理。用 Cloudflare Worker，免费，每天 10 万次请求：
+所以需要一个代理。用 Cloudflare Worker，免费，每天 10 万次请求。
 
-1. 注册 https://dash.cloudflare.com （邮箱即可，不用信用卡）
-2. 左侧 **Workers & Pages** → **Create** → **Create Worker**
-3. 把 `worker.js` 的内容整个粘进去，点 **Deploy**
-4. 进 **Settings → Variables and Secrets**，添加一个变量：
-   - 名称：`ZHIPU_KEY`
-   - 值：你的智谱 API Key
-5. 记下你的 Worker 地址，形如 `https://xxx.yyy.workers.dev`
+**本项目已配好，代理地址是：**
 
-### 3. 把代理地址填进游戏
+```
+https://ai.geekhub.dpdns.org
+```
+
+游戏里已经把它设为默认值，打开就是 AI 在线，不用手动填。key 内联在 Worker 代码里，前端不暴露。
+
+> 为什么不用 `workers.dev`？因为它在国内被 DNS 污染（解析到假 IP，连不上），
+> 所以给 Worker 绑定了自有域名的子域 `ai.geekhub.dpdns.org`，走 Cloudflare 边缘网络，稳定可达。
+
+**如果想自己重新搭一遍：**
+
+1. 注册 https://dash.cloudflare.com ，控制台建一个 Worker，贴入 `worker.js`（把里面的 key 换成你自己的）
+2. 在 `geekhub.dpdns.org` 的 zone 下，用 **Workers → Custom Domains** 给 Worker 绑定一个子域（如 `ai.xxx.com`）
+3. 不要用默认的 `*.workers.dev`——国内会被 DNS 污染
+4. 把子域填进游戏的设置面板，或改 `index.html` 里的 `DEFAULT_PROXY`
 
 ### 备选：Vercel（GitHub 直接登录，最快）
 
