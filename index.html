@@ -238,7 +238,7 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="dsub">填写 Cloudflare Worker 地址并测试。测试会发一条真实请求，确认 AI 能否接通。</div>
     <label for="diagUrl">代理地址（不带 /chat）</label>
     <input id="diagUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-      placeholder="https://xxx.yyy.workers.dev">
+      placeholder="https://ai.geekhub.dpdns.org">
     <div class="drow">
       <button id="btnTest">测试连接</button>
       <button id="btnSaveDiag">保存并重启</button>
@@ -297,10 +297,16 @@ const qs = new URLSearchParams(location.search);
 const savedKey = localStorage.getItem('unread_key') || qs.get('key') || '';
 if (savedKey) CONFIG.apiKey = savedKey;
 
-/* 代理地址：?proxy=xxx 或本地存储 */
+/* 代理地址：?proxy=xxx 或本地存储；默认走自有域名（避开被污染的 workers.dev） */
+const DEFAULT_PROXY = 'https://ai.geekhub.dpdns.org';
 if (qs.get('proxy')) localStorage.setItem('unread_proxy', qs.get('proxy'));
-const savedProxy = localStorage.getItem('unread_proxy');
-if (savedProxy) CONFIG.proxy = savedProxy;
+let savedProxy = localStorage.getItem('unread_proxy');
+// 旧地址若是 workers.dev（国内 DNS 污染，连不上），自动迁移到自有域名
+if (savedProxy && /workers\.dev/i.test(savedProxy)) {
+  savedProxy = DEFAULT_PROXY;
+  localStorage.setItem('unread_proxy', DEFAULT_PROXY);
+}
+CONFIG.proxy = savedProxy || DEFAULT_PROXY;
 
 /* 游戏内时间锁定在凌晨 03:47，和剧情一致 */
 const STORY_TIME = '03:47';
